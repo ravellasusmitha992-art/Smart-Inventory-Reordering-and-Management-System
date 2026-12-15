@@ -1,0 +1,184 @@
+import os, sqlite3, secrets, hmac, csv, io
+from pathlib import Path
+from flask import Flask, g, render_template, request, redirect, url_for, flash, session, Response, abort
+from werkzeug.security import generate_password_hash, check_password_hash
+
+SCHEMA = '''
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, password TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS suppliers(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL, email TEXT, phone TEXT);
+CREATE TABLE IF NOT EXISTS products(id INTEGER PRIMARY KEY, sku TEXT UNIQUE NOT NULL, name TEXT NOT NULL, category TEXT NOT NULL, supplier_id INTEGER REFERENCES suppliers(id), stock INTEGER NOT NULL DEFAULT 0 CHECK(stock>=0), minimum INTEGER NOT NULL CHECK(minimum>=0), target INTEGER NOT NULL CHECK(target>=minimum), cost INTEGER NOT NULL CHECK(cost>=0));
+CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, product_id INTEGER NOT NULL REFERENCES products(id), supplier_id INTEGER NOT NULL REFERENCES suppliers(id), quantity INTEGER NOT NULL CHECK(quantity>0), cost INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Received','Cancelled')), created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS movements(id INTEGER PRIMARY KEY, product_id INTEGER NOT NULL REFERENCES products(id), quantity INTEGER NOT NULL, reason TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP);
+'''
+
+def create_app(config=None):
+    app = Flask(__name__, instance_relative_config=True)
+    Path(app.instance_path).mkdir(exist_ok=True)
+    keyfile = Path(app.instance_path)/'secret.key'
+    if not keyfile.exists():
+        keyfile.write_text(secrets.token_hex(32))
+    app.config.update(SECRET_KEY=os.getenv('SECRET_KEY') or keyfile.read_text(), DATABASE=str(Path(app.instance_path)/'inventory.db'), SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax')
+    if config: app.config.update(config)
+
+    def db():
+        if 'db' not in g:
+            g.db=sqlite3.connect(app.config['DATABASE'], timeout=10)
+            g.db.row_factory=sqlite3.Row
+            g.db.execute('PRAGMA foreign_keys=ON')
+        return g.db
+
+    @app.teardown_appcontext
+    def close(error):
+        conn=g.pop('db',None)
+        if conn: conn.close()
+
+    with app.app_context():
+        db().executescript(SCHEMA)
+        db().commit()
+
+    @app.before_request
+    def guard():
+        if 'csrf' not in session: session['csrf']=secrets.token_hex(32)
+        if request.method=='POST' and not hmac.compare_digest(session['csrf'],request.form.get('csrf','')): abort(400)
+        if request.endpoint not in ('login','setup','static') and not session.get('user'): return redirect(url_for('login'))
+
+    @app.context_processor
+    def globals_():
+        return dict(csrf=session.get('csrf'), money=lambda cents: f'₹{cents/100:,.2f}')
+
+    def rows(sql, args=()): return db().execute(sql,args).fetchall()
+    def number(name, minimum=0):
+        value=int(request.form[name])
+        if not minimum<=value<=100000000: raise ValueError('Invalid '+name)
+        return value
+    def required(name):
+        value=request.form.get(name,'').strip()
+        if not value or len(value)>200: raise ValueError('Invalid '+name)
+        return value
+    def change_stock(pid, delta, reason):
+        result=db().execute('UPDATE products SET stock=stock+? WHERE id=? AND stock+?>=0',(delta,pid,delta))
+        if result.rowcount!=1: raise ValueError('Product not found or insufficient stock')
+        db().execute('INSERT INTO movements(product_id,quantity,reason) VALUES(?,?,?)',(pid,delta,reason))
+    def submit(action, endpoint):
+        try:
+            with db():
+                db().execute('BEGIN IMMEDIATE')
+                action()
+            flash('Changes saved successfully.','success')
+        except (ValueError, KeyError, sqlite3.IntegrityError) as exc:
+            flash(str(exc),'error')
+        return redirect(url_for(endpoint))
+
+    @app.route('/setup', methods=['GET','POST'])
+    def setup():
+        if rows('SELECT id FROM users LIMIT 1'): return redirect(url_for('login'))
+        if request.method=='POST':
+            def action():
+                if rows('SELECT id FROM users LIMIT 1'): raise ValueError('Already configured')
+                password=request.form.get('password','')
+                if len(password)<10: raise ValueError('Use at least 10 characters')
+                db().execute('INSERT INTO users(username,password) VALUES(?,?)',(required('username'),generate_password_hash(password)))
+            return submit(action,'setup')
+        return render_template('auth.html',setup=True)
+
+    @app.route('/login',methods=['GET','POST'])
+    def login():
+        if not rows('SELECT id FROM users LIMIT 1'): return redirect(url_for('setup'))
+        if request.method=='POST':
+            user=db().execute('SELECT * FROM users WHERE username=?',(request.form.get('username'),)).fetchone()
+            if user and check_password_hash(user['password'],request.form.get('password','')):
+                session.clear(); session['user']=user['username']; return redirect(url_for('dashboard'))
+            flash('Invalid username or password','error')
+        return render_template('auth.html',setup=False)
+
+    @app.post('/logout')
+    def logout():
+        session.clear(); return redirect(url_for('login'))
+
+    inventory_sql='''SELECT p.*,s.name supplier,COALESCE((SELECT SUM(quantity) FROM orders WHERE product_id=p.id AND status='Pending'),0) incoming FROM products p LEFT JOIN suppliers s ON s.id=p.supplier_id'''
+    def inventory(): return rows(inventory_sql+' ORDER BY p.name')
+    def recommendations():
+        return [dict(p, suggested=max(0,p['target']-p['stock']-p['incoming'])) for p in inventory() if p['stock']<=p['minimum']]
+
+    @app.get('/')
+    def dashboard():
+        products=inventory()
+        return render_template('dashboard.html',products=products,low=recommendations(),total=sum(p['stock'] for p in products),value=sum(p['stock']*p['cost'] for p in products),pending=rows("SELECT COUNT(*) n FROM orders WHERE status='Pending'")[0]['n'])
+
+    @app.route('/products',methods=['GET','POST'])
+    def products():
+        if request.method=='POST':
+            def action():
+                pid=request.form.get('id'); minimum=number('minimum'); target=number('target')
+                if target<minimum: raise ValueError('Target must be at least minimum')
+                values=(required('sku'),required('name'),required('category'),request.form.get('supplier_id') or None,minimum,target,number('cost'))
+                if pid:
+                    db().execute('UPDATE products SET sku=?,name=?,category=?,supplier_id=?,minimum=?,target=?,cost=? WHERE id=?',(*values,pid))
+                else:
+                    cur=db().execute('INSERT INTO products(sku,name,category,supplier_id,minimum,target,cost) VALUES(?,?,?,?,?,?,?)',values)
+                    opening=number('stock')
+                    if opening: change_stock(cur.lastrowid,opening,'Opening stock')
+            return submit(action,'products')
+        q=request.args.get('q','').lower(); items=[p for p in inventory() if q in (p['name']+' '+p['sku']+' '+p['category']).lower()]
+        edit=next((p for p in inventory() if str(p['id'])==request.args.get('edit')),None)
+        return render_template('products.html',items=items,suppliers=rows('SELECT * FROM suppliers ORDER BY name'),edit=edit,q=q)
+
+    @app.route('/suppliers',methods=['GET','POST'])
+    def suppliers():
+        if request.method=='POST':
+            def action():
+                values=(required('name'),request.form.get('email','').strip(),request.form.get('phone','').strip())
+                if request.form.get('id'): db().execute('UPDATE suppliers SET name=?,email=?,phone=? WHERE id=?',(*values,request.form['id']))
+                else: db().execute('INSERT INTO suppliers(name,email,phone) VALUES(?,?,?)',values)
+            return submit(action,'suppliers')
+        return render_template('suppliers.html',items=rows('SELECT * FROM suppliers ORDER BY name'))
+
+    @app.route('/stock',methods=['GET','POST'])
+    def stock():
+        if request.method=='POST':
+            def action():
+                qty=number('quantity',1)
+                direction=request.form.get('direction')
+                if direction not in ('in','out'): raise ValueError('Invalid movement')
+                change_stock(number('product_id',1),qty if direction=='in' else -qty,required('reason'))
+            return submit(action,'stock')
+        return render_template('stock.html',products=inventory(),items=rows('SELECT m.*,p.name,p.sku FROM movements m JOIN products p ON p.id=m.product_id ORDER BY m.id DESC'))
+
+    @app.get('/reorder')
+    def reorder(): return render_template('reorder.html',items=recommendations())
+
+    @app.route('/orders',methods=['GET','POST'])
+    def orders():
+        if request.method=='POST':
+            def action():
+                pid=number('product_id',1); qty=number('quantity',1)
+                p=db().execute('SELECT * FROM products WHERE id=?',(pid,)).fetchone()
+                if not p or not p['supplier_id']: raise ValueError('Assign a supplier first')
+                if request.form.get('smart')=='1':
+                    rec=next((r for r in recommendations() if r['id']==pid),None)
+                    if not rec or not rec['suggested']: raise ValueError('No reorder needed')
+                    qty=rec['suggested']
+                db().execute('INSERT INTO orders(product_id,supplier_id,quantity,cost) VALUES(?,?,?,?)',(pid,p['supplier_id'],qty,p['cost']))
+            return submit(action,'orders')
+        return render_template('orders.html',products=inventory(),items=rows('SELECT o.*,p.name,s.name supplier FROM orders o JOIN products p ON p.id=o.product_id JOIN suppliers s ON s.id=o.supplier_id ORDER BY o.id DESC'))
+
+    @app.post('/orders/<int:oid>/<status>')
+    def order_status(oid,status):
+        def action():
+            if status not in ('Received','Cancelled'): raise ValueError('Invalid status')
+            order=db().execute('SELECT * FROM orders WHERE id=? AND status=\'Pending\'',(oid,)).fetchone()
+            if not order: raise ValueError('Order already closed or missing')
+            if status=='Received': change_stock(order['product_id'],order['quantity'],f'Purchase order #{oid}')
+            db().execute('UPDATE orders SET status=? WHERE id=?',(status,oid))
+        return submit(action,'orders')
+
+    @app.get('/export')
+    def export():
+        stream=io.StringIO(); writer=csv.writer(stream); writer.writerow(['SKU','Name','Category','Stock','Minimum','Target','Incoming','Unit cost (INR)'])
+        def safe(value): return "'"+value if isinstance(value,str) and value.lstrip().startswith(('=','+','-','@')) else value
+        for p in inventory(): writer.writerow([safe(p[k]) for k in ('sku','name','category','stock','minimum','target','incoming')]+[p['cost']/100])
+        return Response(stream.getvalue(),mimetype='text/csv',headers={'Content-Disposition':'attachment; filename=inventory.csv'})
+    return app
+
+if __name__=='__main__':
+    create_app().run(host='127.0.0.1',port=5000)

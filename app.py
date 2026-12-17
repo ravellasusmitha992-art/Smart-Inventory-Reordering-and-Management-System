@@ -226,6 +226,8 @@ def create_app(config=None):
         if start: conditions.append("date(m.created)>=?"); args.append(start)
         if end: conditions.append("date(m.created)<=?"); args.append(end)
         items=rows(sql+(' WHERE '+' AND '.join(conditions) if conditions else '')+' ORDER BY m.id DESC',args)
+        if request.args.get('format') == 'csv':
+            return movements_csv(items)
         return render_template('stock.html',products=inventory(),items=items,selected=selected,direction=direction,reason=reason,start=start,end=end,inbound=sum(m['quantity'] for m in items if m['quantity']>0),outbound=-sum(m['quantity'] for m in items if m['quantity']<0))
 
     @app.get('/reorder')

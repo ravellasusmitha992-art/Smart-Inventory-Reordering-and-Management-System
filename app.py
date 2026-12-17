@@ -137,7 +137,9 @@ def create_app(config=None):
         if request.method=='POST':
             def action():
                 values=(required('name'),request.form.get('email','').strip(),request.form.get('phone','').strip())
-                if request.form.get('id'): db().execute('UPDATE suppliers SET name=?,email=?,phone=? WHERE id=?',(*values,request.form['id']))
+                if request.form.get('id'):
+                    result=db().execute('UPDATE suppliers SET name=?,email=?,phone=? WHERE id=?',(*values,request.form['id']))
+                    if result.rowcount!=1: raise ValueError('Supplier not found')
                 else: db().execute('INSERT INTO suppliers(name,email,phone) VALUES(?,?,?)',values)
             return submit(action,'suppliers')
         return render_template('suppliers.html',items=rows('SELECT * FROM suppliers ORDER BY name'))

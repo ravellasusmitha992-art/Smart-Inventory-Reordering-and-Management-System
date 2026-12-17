@@ -310,7 +310,17 @@ def create_app(config=None):
         )
         if request.args.get('format') == 'daily_summary_csv':
             return daily_movement_summary_csv(daily_movement_summary)
-        return render_template('stock.html',products=inventory(),items=items,movement_summary=movement_summary,movement_totals=movement_totals,daily_movement_summary=daily_movement_summary,selected=selected,direction=direction,reason=reason,start=start,end=end,inbound=sum(m['quantity'] for m in items if m['quantity']>0),outbound=-sum(m['quantity'] for m in items if m['quantity']<0))
+        monthly_movement_summary=rows(
+            "SELECT strftime('%Y-%m',m.created) movement_month,"
+            'SUM(CASE WHEN m.quantity>0 THEN m.quantity ELSE 0 END) inbound,'
+            'SUM(CASE WHEN m.quantity<0 THEN -m.quantity ELSE 0 END) outbound,'
+            'SUM(m.quantity) net,COUNT(*) movement_count '
+            'FROM movements m JOIN products p ON p.id=m.product_id'
+            +where+' GROUP BY strftime("%Y-%m",m.created) '
+            'ORDER BY strftime("%Y-%m",m.created) DESC',
+            args
+        )
+        return render_template('stock.html',products=inventory(),items=items,movement_summary=movement_summary,movement_totals=movement_totals,daily_movement_summary=daily_movement_summary,monthly_movement_summary=monthly_movement_summary,selected=selected,direction=direction,reason=reason,start=start,end=end,inbound=sum(m['quantity'] for m in items if m['quantity']>0),outbound=-sum(m['quantity'] for m in items if m['quantity']<0))
 
     @app.get('/reorder')
     def reorder():

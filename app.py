@@ -156,6 +156,9 @@ def create_app(config=None):
         for p in products:
             group=categories.setdefault(p['category'],{'units':0,'value':0,'products':0})
             group['units']+=p['stock']; group['value']+=p['stock']*p['cost']; group['products']+=1
+        total_inventory_value=sum(p['stock']*p['cost'] for p in products)
+        for group in categories.values():
+            group['value_percentage']=round(group['value']*100/total_inventory_value) if total_inventory_value else 0
         incoming_value=sum(p['incoming'] for p in products)
         product_count=len(products)
         healthy_count=sum(p['stock']>p['minimum'] for p in products)

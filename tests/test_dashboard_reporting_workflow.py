@@ -199,5 +199,35 @@ class DashboardReportingWorkflowTests(unittest.TestCase):
         self.assertEqual(response.data.count(b'<td>0</td><td>0%</td>'), 3)
         self.assertIn(b'Inventory health breakdown', response.data)
         self.assertIn(b'No categories yet.', response.data)
+    def test_dashboard_displays_category_inventory_value_shares(self):
+        self.post(
+            '/products', sku='B1', name='Monitor',
+            category='Accessories', supplier_id='1',
+            minimum='2', target='20', cost='700', stock='10'
+        )
+
+        response = self.client.get('/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'Electronics', response.data)
+        self.assertIn(b'Accessories', response.data)
+        self.assertIn(b'30%', response.data)
+        self.assertIn(b'70%', response.data)
+
+    def test_dashboard_category_value_share_handles_zero_inventory_value(self):
+        import sqlite3
+
+        connection = sqlite3.connect(self.app.config['DATABASE'])
+        connection.execute('UPDATE products SET stock=0')
+        connection.commit()
+        connection.close()
+
+        response = self.client.get('/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'Electronics', response.data)
+        self.assertIn(b'0%', response.data)
+
+
 if __name__ == '__main__':
     unittest.main()

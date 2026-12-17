@@ -159,6 +159,16 @@ def create_app(config=None):
         total_inventory_value=sum(p['stock']*p['cost'] for p in products)
         for group in categories.values():
             group['value_percentage']=round(group['value']*100/total_inventory_value) if total_inventory_value else 0
+        supplier_summary={}
+        for p in products:
+            name=p['supplier'] or 'Unassigned'
+            group=supplier_summary.setdefault(name,{'products':0,'units':0,'value':0})
+            group['products']+=1
+            group['units']+=p['stock']
+            group['value']+=p['stock']*p['cost']
+        for group in supplier_summary.values():
+            group['value_percentage']=round(group['value']*100/total_inventory_value) if total_inventory_value else 0
+        supplier_summary=sorted(supplier_summary.items())
         incoming_value=sum(p['incoming'] for p in products)
         product_count=len(products)
         healthy_count=sum(p['stock']>p['minimum'] for p in products)
@@ -167,7 +177,7 @@ def create_app(config=None):
         healthy_percentage=round(healthy_count*100/product_count) if product_count else 0
         low_stock_percentage=round(low_stock_count*100/product_count) if product_count else 0
         out_of_stock_percentage=round(out_of_stock*100/product_count) if product_count else 0
-        return render_template('dashboard.html',products=products,categories=sorted(categories.items()),incoming_units=incoming_value,out_of_stock=out_of_stock,healthy_count=healthy_count,low_stock_count=low_stock_count,low_stock_percentage=low_stock_percentage,out_of_stock_percentage=out_of_stock_percentage,healthy_percentage=healthy_percentage,healthy_status='Excellent' if healthy_percentage>=90 else 'Good' if healthy_percentage>=70 else 'Needs Attention',low=recommendations(),total=sum(p['stock'] for p in products),value=sum(p['stock']*p['cost'] for p in products),pending=rows("SELECT COUNT(*) n FROM orders WHERE status='Pending'")[0]['n'])
+        return render_template('dashboard.html',products=products,categories=sorted(categories.items()),supplier_summary=supplier_summary,incoming_units=incoming_value,out_of_stock=out_of_stock,healthy_count=healthy_count,low_stock_count=low_stock_count,low_stock_percentage=low_stock_percentage,out_of_stock_percentage=out_of_stock_percentage,healthy_percentage=healthy_percentage,healthy_status='Excellent' if healthy_percentage>=90 else 'Good' if healthy_percentage>=70 else 'Needs Attention',low=recommendations(),total=sum(p['stock'] for p in products),value=sum(p['stock']*p['cost'] for p in products),pending=rows("SELECT COUNT(*) n FROM orders WHERE status='Pending'")[0]['n'])
 
     @app.route('/products',methods=['GET','POST'])
     def products():

@@ -183,7 +183,7 @@ def create_app(config=None):
         if scope=='actionable': items=[p for p in items if p['suggested'] and p['supplier_id']]
         elif scope=='unassigned': items=[p for p in items if not p['supplier_id']]
         elif scope=='covered': items=[p for p in items if not p['suggested']]
-        return render_template('reorder.html',items=items,scope=scope)
+        return render_template('reorder.html',items=items,scope=scope,planned_cost=sum(p['suggested']*p['cost'] for p in items if p['supplier_id']))
 
     @app.route('/orders',methods=['GET','POST'])
     def orders():

@@ -136,7 +136,10 @@ def create_app(config=None):
     def suppliers():
         if request.method=='POST':
             def action():
-                values=(required('name'),request.form.get('email','').strip(),request.form.get('phone','').strip())
+                email=request.form.get('email','').strip()
+                phone=request.form.get('phone','').strip()
+                if len(email)>254 or len(phone)>50: raise ValueError('Contact details are too long')
+                values=(required('name'),email,phone)
                 if request.form.get('id'):
                     result=db().execute('UPDATE suppliers SET name=?,email=?,phone=? WHERE id=?',(*values,request.form['id']))
                     if result.rowcount!=1: raise ValueError('Supplier not found')

@@ -205,7 +205,10 @@ def create_app(config=None):
         if scope=='actionable': items=[p for p in items if p['suggested'] and p['supplier_id']]
         elif scope=='unassigned': items=[p for p in items if not p['supplier_id']]
         elif scope=='covered': items=[p for p in items if not p['suggested']]
-        return render_template('reorder.html',items=items,scope=scope,planned_cost=sum(p['suggested']*p['cost'] for p in items if p['supplier_id']))
+        priority=request.args.get("priority", "")
+        if priority=="shortage": items.sort(key=lambda p:(-(p["minimum"]-p["stock"]),p["name"].casefold()))
+        elif priority=="cost": items.sort(key=lambda p:(-p["suggested"]*p["cost"],p["name"].casefold()))
+        return render_template('reorder.html',items=items,scope=scope,priority=priority,planned_cost=sum(p['suggested']*p['cost'] for p in items if p['supplier_id']))
 
     @app.route('/orders',methods=['GET','POST'])
     def orders():

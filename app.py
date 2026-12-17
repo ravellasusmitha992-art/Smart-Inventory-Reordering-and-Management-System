@@ -40,6 +40,11 @@ def suppliers_csv(items):
                         ([p['name'],p['email'],p['phone'],p['product_count']] for p in items))
 
 
+def movements_csv(items):
+    return csv_download('movements', ['SKU', 'Product', 'Quantity', 'Reason', 'Created UTC'],
+                        ([p['sku'],p['name'],p['quantity'],p['reason'],p['created']] for p in items))
+
+
 def create_app(config=None):
     app = Flask(__name__, instance_relative_config=True)
     Path(app.instance_path).mkdir(exist_ok=True)

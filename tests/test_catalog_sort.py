@@ -17,3 +17,26 @@ class RegressionTests(unittest.TestCase):
         self.post("/products",sku="B2",name="Zebra",category="Other",minimum="0",target="20",cost="100",stock="12")
         page=self.client.get("/products?sort=stock-desc").data
         self.assertLess(page.index(b"Zebra"),page.index(b"Cable"))
+
+
+    def test_catalog_displays_all_stock_status_labels(self):
+        self.product()
+        self.post(
+            "/products", sku="B2", name="Mouse",
+            category="Other", minimum="3", target="10",
+            cost="500", stock="0"
+        )
+        self.post(
+            "/products", sku="C3", name="Keyboard",
+            category="Other", minimum="3", target="15",
+            cost="800", stock="10"
+        )
+
+        page = self.client.get("/products").data
+
+        self.assertIn(b"Cable", page)
+        self.assertIn(b"Mouse", page)
+        self.assertIn(b"Keyboard", page)
+        self.assertIn(b"Low stock", page)
+        self.assertIn(b"Out of stock", page)
+        self.assertIn(b"In stock", page)

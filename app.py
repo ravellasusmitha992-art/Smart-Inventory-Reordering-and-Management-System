@@ -152,7 +152,7 @@ def create_app(config=None):
                 else: db().execute('INSERT INTO suppliers(name,email,phone) VALUES(?,?,?)',values)
             return submit(action,'suppliers')
         q=request.args.get('q','').strip()
-        items=rows('SELECT * FROM suppliers ORDER BY name')
+        items=rows('SELECT s.*, (SELECT COUNT(*) FROM products p WHERE p.supplier_id=s.id) product_count FROM suppliers s ORDER BY s.name')
         if q: items=[s for s in items if q.casefold() in ' '.join(s[k] or '' for k in ('name','email','phone')).casefold()]
         return render_template('suppliers.html',items=items,q=q)
 

@@ -113,7 +113,8 @@ def create_app(config=None):
                 if target<minimum: raise ValueError('Target must be at least minimum')
                 values=(required('sku'),required('name'),required('category'),request.form.get('supplier_id') or None,minimum,target,number('cost'))
                 if pid:
-                    db().execute('UPDATE products SET sku=?,name=?,category=?,supplier_id=?,minimum=?,target=?,cost=? WHERE id=?',(*values,pid))
+                    result=db().execute('UPDATE products SET sku=?,name=?,category=?,supplier_id=?,minimum=?,target=?,cost=? WHERE id=?',(*values,pid))
+                    if result.rowcount!=1: raise ValueError('Product not found')
                 else:
                     cur=db().execute('INSERT INTO products(sku,name,category,supplier_id,minimum,target,cost) VALUES(?,?,?,?,?,?,?)',values)
                     opening=number('stock')

@@ -263,7 +263,17 @@ def create_app(config=None):
         items=rows(sql+(' WHERE '+' AND '.join(conditions) if conditions else '')+' ORDER BY m.id DESC',args)
         if request.args.get('format') == 'csv':
             return movements_csv(items)
-        return render_template('stock.html',products=inventory(),items=items,selected=selected,direction=direction,reason=reason,start=start,end=end,inbound=sum(m['quantity'] for m in items if m['quantity']>0),outbound=-sum(m['quantity'] for m in items if m['quantity']<0))
+        where=' WHERE '+' AND '.join(conditions) if conditions else ''
+        movement_summary=rows(
+            'SELECT p.id,p.name,p.sku,'
+            'SUM(CASE WHEN m.quantity>0 THEN m.quantity ELSE 0 END) inbound,'
+            'SUM(CASE WHEN m.quantity<0 THEN -m.quantity ELSE 0 END) outbound,'
+            'SUM(m.quantity) net,COUNT(*) movement_count '
+            'FROM movements m JOIN products p ON p.id=m.product_id'
+            +where+' GROUP BY p.id,p.name,p.sku ORDER BY p.name',
+            args
+        )
+        return render_template('stock.html',products=inventory(),items=items,movement_summary=movement_summary,selected=selected,direction=direction,reason=reason,start=start,end=end,inbound=sum(m['quantity'] for m in items if m['quantity']>0),outbound=-sum(m['quantity'] for m in items if m['quantity']<0))
 
     @app.get('/reorder')
     def reorder():

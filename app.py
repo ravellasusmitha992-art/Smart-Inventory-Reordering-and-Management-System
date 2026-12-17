@@ -1,5 +1,13 @@
 import os, sqlite3, secrets, hmac, csv, io
 from pathlib import Path
+from datetime import date
+
+def valid_date(value):
+    try:
+        parsed=date.fromisoformat(value)
+        return parsed.isoformat() if parsed.isoformat()==value else ""
+    except ValueError:
+        return ""
 from flask import Flask, g, render_template, request, redirect, url_for, flash, session, Response, abort
 from werkzeug.security import generate_password_hash, check_password_hash
 

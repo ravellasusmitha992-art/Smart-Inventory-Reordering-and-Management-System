@@ -50,6 +50,11 @@ def orders_csv(items):
                         ([p['id'],p['name'],p['supplier'],p['quantity'],f"{p['cost']/100:.2f}",p['status'],p['created']] for p in items))
 
 
+def reorder_csv(items):
+    return csv_download('reorder', ['SKU', 'Product', 'Supplier', 'Stock', 'Incoming', 'Suggested', 'Estimated cost (INR)'],
+                        ([p['sku'],p['name'],p['supplier'],p['stock'],p['incoming'],p['suggested'],f"{p['suggested']*p['cost']/100:.2f}"] for p in items))
+
+
 def create_app(config=None):
     app = Flask(__name__, instance_relative_config=True)
     Path(app.instance_path).mkdir(exist_ok=True)
@@ -245,6 +250,8 @@ def create_app(config=None):
         priority=request.args.get("priority", "")
         if priority=="shortage": items.sort(key=lambda p:(-(p["minimum"]-p["stock"]),p["name"].casefold()))
         elif priority=="cost": items.sort(key=lambda p:(-p["suggested"]*p["cost"],p["name"].casefold()))
+        if request.args.get('format') == 'csv':
+            return reorder_csv(items)
         return render_template('reorder.html',items=items,scope=scope,priority=priority,planned_cost=sum(p['suggested']*p['cost'] for p in items if p['supplier_id']))
 
     @app.route('/orders',methods=['GET','POST'])

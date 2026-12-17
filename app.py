@@ -231,7 +231,7 @@ def create_app(config=None):
         if end: conditions.append("date(o.created)<=?"); args.append(end)
         items=rows(sql+(' WHERE '+' AND '.join(conditions) if conditions else '')+' ORDER BY o.id DESC',args)
         order_value=sum(o['quantity']*o['cost'] for o in items)
-        return render_template('orders.html',products=inventory(),items=items,status=status,order_value=order_value,q=q,order_units=sum(o['quantity'] for o in items))
+        return render_template('orders.html',products=inventory(),items=items,status=status,order_value=order_value,q=q,start=start,end=end,order_units=sum(o['quantity'] for o in items))
 
     @app.post('/orders/<int:oid>/<status>')
     def order_status(oid,status):

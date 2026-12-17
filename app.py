@@ -45,6 +45,15 @@ def movements_csv(items):
                         ([p['sku'],p['name'],p['quantity'],p['reason'],p['created']] for p in items))
 
 
+def movement_summary_csv(items):
+    return csv_download(
+        'movement_summary',
+        ['SKU', 'Product', 'Stock In', 'Stock Out', 'Net Movement', 'Movement Count'],
+        ([p['sku'],p['name'],p['inbound'],p['outbound'],p['net'],p['movement_count']]
+         for p in items)
+    )
+
+
 def orders_csv(items):
     return csv_download('orders', ['ID', 'Product', 'Supplier', 'Quantity', 'Unit cost (INR)', 'Status', 'Created UTC'],
                         ([p['id'],p['name'],p['supplier'],p['quantity'],f"{p['cost']/100:.2f}",p['status'],p['created']] for p in items))
@@ -273,6 +282,8 @@ def create_app(config=None):
             +where+' GROUP BY p.id,p.name,p.sku ORDER BY p.name',
             args
         )
+        if request.args.get('format') == 'summary_csv':
+            return movement_summary_csv(movement_summary)
         return render_template('stock.html',products=inventory(),items=items,movement_summary=movement_summary,selected=selected,direction=direction,reason=reason,start=start,end=end,inbound=sum(m['quantity'] for m in items if m['quantity']>0),outbound=-sum(m['quantity'] for m in items if m['quantity']<0))
 
     @app.get('/reorder')

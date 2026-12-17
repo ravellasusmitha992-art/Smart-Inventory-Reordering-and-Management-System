@@ -284,7 +284,13 @@ def create_app(config=None):
         )
         if request.args.get('format') == 'summary_csv':
             return movement_summary_csv(movement_summary)
-        return render_template('stock.html',products=inventory(),items=items,movement_summary=movement_summary,selected=selected,direction=direction,reason=reason,start=start,end=end,inbound=sum(m['quantity'] for m in items if m['quantity']>0),outbound=-sum(m['quantity'] for m in items if m['quantity']<0))
+        movement_totals={
+            'inbound':sum(m['inbound'] for m in movement_summary),
+            'outbound':sum(m['outbound'] for m in movement_summary),
+            'net':sum(m['net'] for m in movement_summary),
+            'count':sum(m['movement_count'] for m in movement_summary)
+        }
+        return render_template('stock.html',products=inventory(),items=items,movement_summary=movement_summary,movement_totals=movement_totals,selected=selected,direction=direction,reason=reason,start=start,end=end,inbound=sum(m['quantity'] for m in items if m['quantity']>0),outbound=-sum(m['quantity'] for m in items if m['quantity']<0))
 
     @app.get('/reorder')
     def reorder():

@@ -150,7 +150,16 @@ def create_app(config=None):
                 if direction not in ('in','out'): raise ValueError('Invalid movement')
                 change_stock(number('product_id',1),qty if direction=='in' else -qty,required('reason'))
             return submit(action,'stock')
-        return render_template('stock.html',products=inventory(),items=rows('SELECT m.*,p.name,p.sku FROM movements m JOIN products p ON p.id=m.product_id ORDER BY m.id DESC'))
+        selected=request.args.get('product','')
+        sql='SELECT m.*,p.name,p.sku FROM movements m JOIN products p ON p.id=m.product_id'
+        conditions=[]; args=[]
+        if selected.isascii() and selected.isdecimal() and len(selected)<=10:
+            conditions.append('m.product_id=?'); args.append(int(selected))
+        direction=request.args.get('direction','')
+        if direction=='in': conditions.append('m.quantity>0')
+        elif direction=='out': conditions.append('m.quantity<0')
+        items=rows(sql+(' WHERE '+' AND '.join(conditions) if conditions else '')+' ORDER BY m.id DESC',args)
+        return render_template('stock.html',products=inventory(),items=items,selected=selected,direction=direction)
 
     @app.get('/reorder')
     def reorder(): return render_template('reorder.html',items=recommendations())

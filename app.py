@@ -45,6 +45,11 @@ def movements_csv(items):
                         ([p['sku'],p['name'],p['quantity'],p['reason'],p['created']] for p in items))
 
 
+def orders_csv(items):
+    return csv_download('orders', ['ID', 'Product', 'Supplier', 'Quantity', 'Unit cost (INR)', 'Status', 'Created UTC'],
+                        ([p['id'],p['name'],p['supplier'],p['quantity'],f"{p['cost']/100:.2f}",p['status'],p['created']] for p in items))
+
+
 def create_app(config=None):
     app = Flask(__name__, instance_relative_config=True)
     Path(app.instance_path).mkdir(exist_ok=True)
@@ -269,6 +274,8 @@ def create_app(config=None):
         if end: conditions.append("date(o.created)<=?"); args.append(end)
         items=rows(sql+(' WHERE '+' AND '.join(conditions) if conditions else '')+' ORDER BY o.id DESC',args)
         order_value=sum(o['quantity']*o['cost'] for o in items)
+        if request.args.get('format') == 'csv':
+            return orders_csv(items)
         return render_template('orders.html',products=inventory(),items=items,status=status,order_value=order_value,q=q,start=start,end=end,order_units=sum(o['quantity'] for o in items))
 
     @app.post('/orders/<int:oid>/<status>')

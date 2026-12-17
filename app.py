@@ -1,5 +1,13 @@
 import os, sqlite3, secrets, hmac, csv, io
 from pathlib import Path
+from datetime import date
+
+def valid_date(value):
+    try:
+        parsed=date.fromisoformat(value)
+        return parsed.isoformat() if parsed.isoformat()==value else ""
+    except ValueError:
+        return ""
 from flask import Flask, g, render_template, request, redirect, url_for, flash, session, Response, abort
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -180,8 +188,12 @@ def create_app(config=None):
         reason=request.args.get('reason','').strip()
         if reason:
             conditions.append('instr(lower(m.reason), lower(?))>0'); args.append(reason)
+        start=valid_date(request.args.get("start", ""))
+        end=valid_date(request.args.get("end", ""))
+        if start: conditions.append("date(m.created)>=?"); args.append(start)
+        if end: conditions.append("date(m.created)<=?"); args.append(end)
         items=rows(sql+(' WHERE '+' AND '.join(conditions) if conditions else '')+' ORDER BY m.id DESC',args)
-        return render_template('stock.html',products=inventory(),items=items,selected=selected,direction=direction,reason=reason,inbound=sum(m['quantity'] for m in items if m['quantity']>0),outbound=-sum(m['quantity'] for m in items if m['quantity']<0))
+        return render_template('stock.html',products=inventory(),items=items,selected=selected,direction=direction,reason=reason,start=start,end=end,inbound=sum(m['quantity'] for m in items if m['quantity']>0),outbound=-sum(m['quantity'] for m in items if m['quantity']<0))
 
     @app.get('/reorder')
     def reorder():

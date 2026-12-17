@@ -116,5 +116,45 @@ class DashboardReportingWorkflowTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'Healthy stock (%)', response.data)
         self.assertIn(b'>50<', response.data)
+    def test_dashboard_marks_stock_health_excellent_at_90_percent(self):
+        for i in range(9):
+            self.post(
+                '/products', sku=f'EX{i}', name=f'Excellent {i}',
+                category='Electronics', supplier_id='1',
+                minimum='5', target='20', cost='100', stock='10'
+            )
+
+        response = self.client.get('/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'90', response.data)
+        self.assertIn(b'Excellent', response.data)
+
+    def test_dashboard_marks_stock_health_good_at_70_percent(self):
+        for i in range(7):
+            self.post(
+                '/products', sku=f'GD{i}', name=f'Good {i}',
+                category='Electronics', supplier_id='1',
+                minimum='5', target='20', cost='100', stock='10'
+            )
+
+        for i in range(2):
+            self.post(
+                '/products', sku=f'LOW{i}', name=f'Low {i}',
+                category='Electronics', supplier_id='1',
+                minimum='5', target='20', cost='100', stock='3'
+            )
+
+        response = self.client.get('/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'70', response.data)
+        self.assertIn(b'Good', response.data)
+
+    def test_dashboard_marks_stock_health_needs_attention_below_70_percent(self):
+        response = self.client.get('/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'Needs Attention', response.data)
 if __name__ == '__main__':
     unittest.main()

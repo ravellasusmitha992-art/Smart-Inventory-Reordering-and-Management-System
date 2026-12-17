@@ -113,7 +113,8 @@ def create_app(config=None):
                 if target<minimum: raise ValueError('Target must be at least minimum')
                 values=(required('sku'),required('name'),required('category'),request.form.get('supplier_id') or None,minimum,target,number('cost'))
                 if pid:
-                    db().execute('UPDATE products SET sku=?,name=?,category=?,supplier_id=?,minimum=?,target=?,cost=? WHERE id=?',(*values,pid))
+                    result=db().execute('UPDATE products SET sku=?,name=?,category=?,supplier_id=?,minimum=?,target=?,cost=? WHERE id=?',(*values,pid))
+                    if result.rowcount!=1: raise ValueError('Product not found')
                 else:
                     cur=db().execute('INSERT INTO products(sku,name,category,supplier_id,minimum,target,cost) VALUES(?,?,?,?,?,?,?)',values)
                     opening=number('stock')
@@ -135,8 +136,13 @@ def create_app(config=None):
     def suppliers():
         if request.method=='POST':
             def action():
-                values=(required('name'),request.form.get('email','').strip(),request.form.get('phone','').strip())
-                if request.form.get('id'): db().execute('UPDATE suppliers SET name=?,email=?,phone=? WHERE id=?',(*values,request.form['id']))
+                email=request.form.get('email','').strip()
+                phone=request.form.get('phone','').strip()
+                if len(email)>254 or len(phone)>50: raise ValueError('Contact details are too long')
+                values=(required('name'),email,phone)
+                if request.form.get('id'):
+                    result=db().execute('UPDATE suppliers SET name=?,email=?,phone=? WHERE id=?',(*values,request.form['id']))
+                    if result.rowcount!=1: raise ValueError('Supplier not found')
                 else: db().execute('INSERT INTO suppliers(name,email,phone) VALUES(?,?,?)',values)
             return submit(action,'suppliers')
         return render_template('suppliers.html',items=rows('SELECT * FROM suppliers ORDER BY name'))

@@ -174,7 +174,8 @@ def create_app(config=None):
         if status in ('Pending','Received','Cancelled'):
             sql+=' WHERE o.status=?'; args=(status,)
         items=rows(sql+' ORDER BY o.id DESC',args)
-        return render_template('orders.html',products=inventory(),items=items,status=status)
+        order_value=sum(o['quantity']*o['cost'] for o in items)
+        return render_template('orders.html',products=inventory(),items=items,status=status,order_value=order_value)
 
     @app.post('/orders/<int:oid>/<status>')
     def order_status(oid,status):

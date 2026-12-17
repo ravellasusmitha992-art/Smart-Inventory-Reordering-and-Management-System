@@ -177,7 +177,13 @@ def create_app(config=None):
         return render_template('stock.html',products=inventory(),items=items,selected=selected,direction=direction)
 
     @app.get('/reorder')
-    def reorder(): return render_template('reorder.html',items=recommendations())
+    def reorder():
+        items=recommendations()
+        scope=request.args.get('scope','')
+        if scope=='actionable': items=[p for p in items if p['suggested'] and p['supplier_id']]
+        elif scope=='unassigned': items=[p for p in items if not p['supplier_id']]
+        elif scope=='covered': items=[p for p in items if not p['suggested']]
+        return render_template('reorder.html',items=items,scope=scope)
 
     @app.route('/orders',methods=['GET','POST'])
     def orders():

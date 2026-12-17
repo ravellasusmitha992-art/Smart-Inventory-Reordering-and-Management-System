@@ -155,8 +155,11 @@ def create_app(config=None):
         conditions=[]; args=[]
         if selected.isascii() and selected.isdecimal() and len(selected)<=10:
             conditions.append('m.product_id=?'); args.append(int(selected))
+        direction=request.args.get('direction','')
+        if direction=='in': conditions.append('m.quantity>0')
+        elif direction=='out': conditions.append('m.quantity<0')
         items=rows(sql+(' WHERE '+' AND '.join(conditions) if conditions else '')+' ORDER BY m.id DESC',args)
-        return render_template('stock.html',products=inventory(),items=items,selected=selected)
+        return render_template('stock.html',products=inventory(),items=items,selected=selected,direction=direction)
 
     @app.get('/reorder')
     def reorder(): return render_template('reorder.html',items=recommendations())

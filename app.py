@@ -19,6 +19,22 @@ CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, product_id INTEGER NOT
 CREATE TABLE IF NOT EXISTS movements(id INTEGER PRIMARY KEY, product_id INTEGER NOT NULL REFERENCES products(id), quantity INTEGER NOT NULL, reason TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP);
 '''
 
+def csv_download(filename, headers, records):
+    def safe(value):
+        if isinstance(value, str) and (value.startswith(('\t', '\r', '\n')) or value.lstrip().startswith(('=', '+', '-', '@'))):
+            return "'" + value
+        return value
+    stream = io.StringIO(newline='')
+    writer = csv.writer(stream)
+    writer.writerow(headers)
+    for record in records:
+        writer.writerow([safe(value) for value in record])
+    return Response(stream.getvalue(), mimetype='text/csv', headers={
+        'Content-Disposition': f'attachment; filename={filename}.csv',
+        'Cache-Control': 'no-store',
+    })
+
+
 def create_app(config=None):
     app = Flask(__name__, instance_relative_config=True)
     Path(app.instance_path).mkdir(exist_ok=True)

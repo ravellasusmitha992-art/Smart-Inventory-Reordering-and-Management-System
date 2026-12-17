@@ -119,9 +119,14 @@ def create_app(config=None):
                     opening=number('stock')
                     if opening: change_stock(cur.lastrowid,opening,'Opening stock')
             return submit(action,'products')
-        q=request.args.get('q','').lower(); items=[p for p in inventory() if q in (p['name']+' '+p['sku']+' '+p['category']).lower()]
+        q=request.args.get('q','').strip().lower()
+        catalog=inventory()
+        items=[p for p in catalog if q in (p['name']+' '+p['sku']+' '+p['category']).lower()]
+        category=request.args.get('category','')
+        if category: items=[p for p in items if p['category']==category]
+        categories=sorted({p['category'] for p in catalog}, key=str.casefold)
         edit=next((p for p in inventory() if str(p['id'])==request.args.get('edit')),None)
-        return render_template('products.html',items=items,suppliers=rows('SELECT * FROM suppliers ORDER BY name'),edit=edit,q=q)
+        return render_template('products.html',items=items,suppliers=rows('SELECT * FROM suppliers ORDER BY name'),edit=edit,q=q,category=category,categories=categories)
 
     @app.route('/suppliers',methods=['GET','POST'])
     def suppliers():

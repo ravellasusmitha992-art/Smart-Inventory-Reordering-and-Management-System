@@ -75,5 +75,21 @@ class DashboardReportingWorkflowTests(unittest.TestCase):
         self.assertIn(b'0', response.data)
 
 
+    def test_dashboard_orders_reorder_alerts_by_lowest_stock(self):
+        self.post(
+            '/products', sku='A2', name='Mouse',
+            category='Electronics', supplier_id='1',
+            minimum='5', target='20', cost='500', stock='1'
+        )
+
+        response = self.client.get('/')
+
+        self.assertEqual(response.status_code, 200)
+        alerts = response.data.split(b'Reorder alerts', 1)[1]
+        self.assertLess(
+            alerts.index(b'Mouse'),
+            alerts.index(b'Cable')
+        )
+
 if __name__ == '__main__':
     unittest.main()

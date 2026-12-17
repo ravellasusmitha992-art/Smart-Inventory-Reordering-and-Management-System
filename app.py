@@ -157,8 +157,14 @@ def create_app(config=None):
             group=categories.setdefault(p['category'],{'units':0,'value':0,'products':0})
             group['units']+=p['stock']; group['value']+=p['stock']*p['cost']; group['products']+=1
         incoming_value=sum(p['incoming'] for p in products)
+        product_count=len(products)
+        healthy_count=sum(p['stock']>p['minimum'] for p in products)
+        low_stock_count=sum(0<p['stock']<=p['minimum'] for p in products)
         out_of_stock=sum(p['stock']==0 for p in products)
-        return render_template('dashboard.html',products=products,categories=sorted(categories.items()),incoming_units=incoming_value,out_of_stock=out_of_stock,healthy_percentage=round(sum(p['stock']>p['minimum'] for p in products)*100/len(products)) if products else 0,healthy_status='Excellent' if (round(sum(p['stock']>p['minimum'] for p in products)*100/len(products)) if products else 0)>=90 else 'Good' if (round(sum(p['stock']>p['minimum'] for p in products)*100/len(products)) if products else 0)>=70 else 'Needs Attention',low=recommendations(),total=sum(p['stock'] for p in products),value=sum(p['stock']*p['cost'] for p in products),pending=rows("SELECT COUNT(*) n FROM orders WHERE status='Pending'")[0]['n'])
+        healthy_percentage=round(healthy_count*100/product_count) if product_count else 0
+        low_stock_percentage=round(low_stock_count*100/product_count) if product_count else 0
+        out_of_stock_percentage=round(out_of_stock*100/product_count) if product_count else 0
+        return render_template('dashboard.html',products=products,categories=sorted(categories.items()),incoming_units=incoming_value,out_of_stock=out_of_stock,healthy_count=healthy_count,low_stock_count=low_stock_count,low_stock_percentage=low_stock_percentage,out_of_stock_percentage=out_of_stock_percentage,healthy_percentage=healthy_percentage,healthy_status='Excellent' if healthy_percentage>=90 else 'Good' if healthy_percentage>=70 else 'Needs Attention',low=recommendations(),total=sum(p['stock'] for p in products),value=sum(p['stock']*p['cost'] for p in products),pending=rows("SELECT COUNT(*) n FROM orders WHERE status='Pending'")[0]['n'])
 
     @app.route('/products',methods=['GET','POST'])
     def products():

@@ -156,5 +156,48 @@ class DashboardReportingWorkflowTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'Needs Attention', response.data)
+
+    def test_dashboard_displays_inventory_health_breakdown(self):
+        self.post(
+            '/products', sku='B1', name='Mouse',
+            category='Electronics', supplier_id='1',
+            minimum='5', target='20', cost='500', stock='10'
+        )
+        self.post(
+            '/products', sku='C1', name='Keyboard',
+            category='Electronics', supplier_id='1',
+            minimum='5', target='20', cost='700', stock='0'
+        )
+
+        response = self.client.get('/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            b'<td><span class="good">Healthy</span></td><td>1</td><td>33%</td>',
+            response.data
+        )
+        self.assertIn(
+            b'<td><span class="warning">Low stock</span></td><td>1</td><td>33%</td>',
+            response.data
+        )
+        self.assertIn(
+            b'<td><span class="error">Out of stock</span></td><td>1</td><td>33%</td>',
+            response.data
+        )
+
+    def test_dashboard_inventory_health_breakdown_handles_empty_catalog(self):
+        import sqlite3
+
+        connection = sqlite3.connect(self.app.config['DATABASE'])
+        connection.execute('DELETE FROM products')
+        connection.commit()
+        connection.close()
+
+        response = self.client.get('/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data.count(b'<td>0</td><td>0%</td>'), 3)
+        self.assertIn(b'Inventory health breakdown', response.data)
+        self.assertIn(b'No categories yet.', response.data)
 if __name__ == '__main__':
     unittest.main()

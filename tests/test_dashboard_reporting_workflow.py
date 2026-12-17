@@ -104,5 +104,17 @@ class DashboardReportingWorkflowTests(unittest.TestCase):
         self.assertIn(b'Low stock', response.data)
         self.assertIn(b'Out of stock', response.data)
 
+    def test_dashboard_displays_healthy_stock_percentage(self):
+        self.post(
+            '/products', sku='A2', name='Mouse',
+            category='Electronics', supplier_id='1',
+            minimum='2', target='10', cost='500', stock='4'
+        )
+
+        response = self.client.get('/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'Healthy stock (%)', response.data)
+        self.assertIn(b'>50<', response.data)
 if __name__ == '__main__':
     unittest.main()

@@ -158,7 +158,7 @@ def create_app(config=None):
             group['units']+=p['stock']; group['value']+=p['stock']*p['cost']; group['products']+=1
         incoming_value=sum(p['incoming'] for p in products)
         out_of_stock=sum(p['stock']==0 for p in products)
-        return render_template('dashboard.html',products=products,categories=sorted(categories.items()),incoming_units=incoming_value,out_of_stock=out_of_stock,low=recommendations(),total=sum(p['stock'] for p in products),value=sum(p['stock']*p['cost'] for p in products),pending=rows("SELECT COUNT(*) n FROM orders WHERE status='Pending'")[0]['n'])
+        return render_template('dashboard.html',products=products,categories=sorted(categories.items()),incoming_units=incoming_value,out_of_stock=out_of_stock,healthy_percentage=round(sum(p['stock']>p['minimum'] for p in products)*100/len(products)) if products else 0,low=recommendations(),total=sum(p['stock'] for p in products),value=sum(p['stock']*p['cost'] for p in products),pending=rows("SELECT COUNT(*) n FROM orders WHERE status='Pending'")[0]['n'])
 
     @app.route('/products',methods=['GET','POST'])
     def products():

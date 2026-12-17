@@ -203,12 +203,15 @@ def create_app(config=None):
             return submit(action,'orders')
         status=request.args.get('status','')
         sql='SELECT o.*,p.name,s.name supplier FROM orders o JOIN products p ON p.id=o.product_id JOIN suppliers s ON s.id=o.supplier_id'
-        args=()
+        conditions=[]; args=[]
         if status in ('Pending','Received','Cancelled'):
-            sql+=' WHERE o.status=?'; args=(status,)
-        items=rows(sql+' ORDER BY o.id DESC',args)
+            conditions.append('o.status=?'); args.append(status)
+        q=request.args.get('q','').strip()
+        if q:
+            conditions.append('(instr(lower(p.name),lower(?))>0 OR instr(lower(s.name),lower(?))>0)'); args.extend([q,q])
+        items=rows(sql+(' WHERE '+' AND '.join(conditions) if conditions else '')+' ORDER BY o.id DESC',args)
         order_value=sum(o['quantity']*o['cost'] for o in items)
-        return render_template('orders.html',products=inventory(),items=items,status=status,order_value=order_value)
+        return render_template('orders.html',products=inventory(),items=items,status=status,order_value=order_value,q=q)
 
     @app.post('/orders/<int:oid>/<status>')
     def order_status(oid,status):

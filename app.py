@@ -164,6 +164,8 @@ def create_app(config=None):
         elif sort=="value": items.sort(key=lambda p:(-p["stock"]*p["cost"],p["name"].casefold()))
         categories=sorted({p['category'] for p in catalog}, key=str.casefold)
         edit=next((p for p in inventory() if str(p['id'])==request.args.get('edit')),None)
+        if request.args.get('format') == 'csv':
+            return csv_download('catalog', ['SKU', 'Name', 'Category', 'Supplier', 'Stock', 'Minimum', 'Target', 'Incoming', 'Unit cost (INR)'], ([p['sku'],p['name'],p['category'],p['supplier'],p['stock'],p['minimum'],p['target'],p['incoming'],f"{p['cost']/100:.2f}"] for p in items))
         return render_template('products.html',items=items,suppliers=rows('SELECT * FROM suppliers ORDER BY name'),edit=edit,q=q,sort=sort,category=category,categories=categories,availability=availability,visible_value=sum(p['stock']*p['cost'] for p in items),visible_units=sum(p['stock'] for p in items))
 
     @app.route('/suppliers',methods=['GET','POST'])

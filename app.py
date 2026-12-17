@@ -165,8 +165,11 @@ def create_app(config=None):
             return submit(action,'suppliers')
         q=request.args.get('q','').strip()
         items=rows('SELECT s.*, (SELECT COUNT(*) FROM products p WHERE p.supplier_id=s.id) product_count FROM suppliers s ORDER BY s.name')
+        assignment=request.args.get("assignment", "")
+        if assignment=="assigned": items=[s for s in items if s["product_count"]>0]
+        elif assignment=="empty": items=[s for s in items if s["product_count"]==0]
         if q: items=[s for s in items if q.casefold() in ' '.join(s[k] or '' for k in ('name','email','phone')).casefold()]
-        return render_template('suppliers.html',items=items,q=q)
+        return render_template('suppliers.html',items=items,q=q,assignment=assignment)
 
     @app.route('/stock',methods=['GET','POST'])
     def stock():

@@ -192,6 +192,8 @@ def create_app(config=None):
         if assignment=="assigned": items=[s for s in items if s["product_count"]>0]
         elif assignment=="empty": items=[s for s in items if s["product_count"]==0]
         if q: items=[s for s in items if q.casefold() in ' '.join(s[k] or '' for k in ('name','email','phone')).casefold()]
+        if request.args.get('format') == 'csv':
+            return suppliers_csv(items)
         return render_template('suppliers.html',items=items,q=q,assignment=assignment)
 
     @app.route('/stock',methods=['GET','POST'])

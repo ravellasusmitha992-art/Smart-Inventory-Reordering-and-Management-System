@@ -173,8 +173,11 @@ def create_app(config=None):
         direction=request.args.get('direction','')
         if direction=='in': conditions.append('m.quantity>0')
         elif direction=='out': conditions.append('m.quantity<0')
+        reason=request.args.get('reason','').strip()
+        if reason:
+            conditions.append('instr(lower(m.reason), lower(?))>0'); args.append(reason)
         items=rows(sql+(' WHERE '+' AND '.join(conditions) if conditions else '')+' ORDER BY m.id DESC',args)
-        return render_template('stock.html',products=inventory(),items=items,selected=selected,direction=direction)
+        return render_template('stock.html',products=inventory(),items=items,selected=selected,direction=direction,reason=reason,inbound=sum(m['quantity'] for m in items if m['quantity']>0),outbound=-sum(m['quantity'] for m in items if m['quantity']<0))
 
     @app.get('/reorder')
     def reorder():

@@ -19,6 +19,22 @@ CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, product_id INTEGER NOT
 CREATE TABLE IF NOT EXISTS movements(id INTEGER PRIMARY KEY, product_id INTEGER NOT NULL REFERENCES products(id), quantity INTEGER NOT NULL, reason TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP);
 '''
 
+def csv_download(filename, headers, records):
+    def safe(value):
+        if isinstance(value, str) and (value.startswith(('\t', '\r', '\n')) or value.lstrip().startswith(('=', '+', '-', '@'))):
+            return "'" + value
+        return value
+    stream = io.StringIO(newline='')
+    writer = csv.writer(stream)
+    writer.writerow(headers)
+    for record in records:
+        writer.writerow([safe(value) for value in record])
+    return Response(stream.getvalue(), mimetype='text/csv', headers={
+        'Content-Disposition': f'attachment; filename={filename}.csv',
+        'Cache-Control': 'no-store',
+    })
+
+
 def create_app(config=None):
     app = Flask(__name__, instance_relative_config=True)
     Path(app.instance_path).mkdir(exist_ok=True)
@@ -148,6 +164,8 @@ def create_app(config=None):
         elif sort=="value": items.sort(key=lambda p:(-p["stock"]*p["cost"],p["name"].casefold()))
         categories=sorted({p['category'] for p in catalog}, key=str.casefold)
         edit=next((p for p in inventory() if str(p['id'])==request.args.get('edit')),None)
+        if request.args.get('format') == 'csv':
+            return csv_download('catalog', ['SKU', 'Name', 'Category', 'Supplier', 'Stock', 'Minimum', 'Target', 'Incoming', 'Unit cost (INR)'], ([p['sku'],p['name'],p['category'],p['supplier'],p['stock'],p['minimum'],p['target'],p['incoming'],f"{p['cost']/100:.2f}"] for p in items))
         return render_template('products.html',items=items,suppliers=rows('SELECT * FROM suppliers ORDER BY name'),edit=edit,q=q,sort=sort,category=category,categories=categories,availability=availability,visible_value=sum(p['stock']*p['cost'] for p in items),visible_units=sum(p['stock'] for p in items))
 
     @app.route('/suppliers',methods=['GET','POST'])

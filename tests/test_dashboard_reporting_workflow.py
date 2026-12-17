@@ -91,5 +91,18 @@ class DashboardReportingWorkflowTests(unittest.TestCase):
             alerts.index(b'Cable')
         )
 
+    def test_dashboard_labels_low_and_out_of_stock_alerts(self):
+        self.post(
+            '/products', sku='A2', name='Mouse',
+            category='Electronics', supplier_id='1',
+            minimum='3', target='10', cost='500', stock='0'
+        )
+
+        response = self.client.get('/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'Low stock', response.data)
+        self.assertIn(b'Out of stock', response.data)
+
 if __name__ == '__main__':
     unittest.main()

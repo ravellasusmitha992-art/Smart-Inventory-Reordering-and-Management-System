@@ -133,10 +133,11 @@ def create_app(config=None):
         if category: items=[p for p in items if p['category']==category]
         availability=request.args.get('availability','')
         if availability=='low': items=[p for p in items if p['stock']<=p['minimum']]
+        elif availability=='empty': items=[p for p in items if p['stock']==0]
         elif availability=='healthy': items=[p for p in items if p['stock']>p['minimum']]
         categories=sorted({p['category'] for p in catalog}, key=str.casefold)
         edit=next((p for p in inventory() if str(p['id'])==request.args.get('edit')),None)
-        return render_template('products.html',items=items,suppliers=rows('SELECT * FROM suppliers ORDER BY name'),edit=edit,q=q,category=category,categories=categories,availability=availability)
+        return render_template('products.html',items=items,suppliers=rows('SELECT * FROM suppliers ORDER BY name'),edit=edit,q=q,category=category,categories=categories,availability=availability,visible_value=sum(p['stock']*p['cost'] for p in items),visible_units=sum(p['stock'] for p in items))
 
     @app.route('/suppliers',methods=['GET','POST'])
     def suppliers():

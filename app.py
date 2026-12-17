@@ -181,6 +181,7 @@ def create_app(config=None):
         elif availability=='healthy': items=[p for p in items if p['stock']>p['minimum']]
         sort=request.args.get("sort", "name")
         if sort=="stock": items.sort(key=lambda p:(p["stock"],p["name"].casefold()))
+        elif sort=="stock-desc": items.sort(key=lambda p:(-p["stock"],p["name"].casefold()))
         elif sort=="value": items.sort(key=lambda p:(-p["stock"]*p["cost"],p["name"].casefold()))
         categories=sorted({p['category'] for p in catalog}, key=str.casefold)
         edit=next((p for p in inventory() if str(p['id'])==request.args.get('edit')),None)

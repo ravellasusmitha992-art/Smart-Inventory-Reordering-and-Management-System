@@ -332,7 +332,33 @@ def create_app(config=None):
         )
         if request.args.get('format') == 'monthly_summary_csv':
             return monthly_movement_summary_csv(monthly_movement_summary)
-        return render_template('stock.html',products=inventory(),items=items,movement_summary=movement_summary,movement_totals=movement_totals,daily_movement_summary=daily_movement_summary,monthly_movement_summary=monthly_movement_summary,selected=selected,direction=direction,reason=reason,start=start,end=end,inbound=sum(m['quantity'] for m in items if m['quantity']>0),outbound=-sum(m['quantity'] for m in items if m['quantity']<0))
+        monthly_movement_comparison=[]
+        for index,month in enumerate(monthly_movement_summary):
+            previous=(
+                monthly_movement_summary[index+1]
+                if index+1<len(monthly_movement_summary) else None
+            )
+
+            def percentage_change(current,prior):
+                if prior == 0:
+                    return 100.0 if current > 0 else 0.0
+                return round((current-prior)*100/prior,1)
+
+            monthly_movement_comparison.append({
+                'movement_month':month['movement_month'],
+                'inbound_change':(
+                    percentage_change(month['inbound'],previous['inbound'])
+                    if previous else None
+                ),
+                'outbound_change':(
+                    percentage_change(month['outbound'],previous['outbound'])
+                    if previous else None
+                ),
+                'net_difference':(
+                    month['net']-previous['net'] if previous else None
+                )
+            })
+        return render_template('stock.html',products=inventory(),items=items,movement_summary=movement_summary,movement_totals=movement_totals,daily_movement_summary=daily_movement_summary,monthly_movement_summary=monthly_movement_summary,monthly_movement_comparison=monthly_movement_comparison,selected=selected,direction=direction,reason=reason,start=start,end=end,inbound=sum(m['quantity'] for m in items if m['quantity']>0),outbound=-sum(m['quantity'] for m in items if m['quantity']<0))
 
     @app.get('/reorder')
     def reorder():

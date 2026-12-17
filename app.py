@@ -168,7 +168,13 @@ def create_app(config=None):
                     qty=rec['suggested']
                 db().execute('INSERT INTO orders(product_id,supplier_id,quantity,cost) VALUES(?,?,?,?)',(pid,p['supplier_id'],qty,p['cost']))
             return submit(action,'orders')
-        return render_template('orders.html',products=inventory(),items=rows('SELECT o.*,p.name,s.name supplier FROM orders o JOIN products p ON p.id=o.product_id JOIN suppliers s ON s.id=o.supplier_id ORDER BY o.id DESC'))
+        status=request.args.get('status','')
+        sql='SELECT o.*,p.name,s.name supplier FROM orders o JOIN products p ON p.id=o.product_id JOIN suppliers s ON s.id=o.supplier_id'
+        args=()
+        if status in ('Pending','Received','Cancelled'):
+            sql+=' WHERE o.status=?'; args=(status,)
+        items=rows(sql+' ORDER BY o.id DESC',args)
+        return render_template('orders.html',products=inventory(),items=items,status=status)
 
     @app.post('/orders/<int:oid>/<status>')
     def order_status(oid,status):

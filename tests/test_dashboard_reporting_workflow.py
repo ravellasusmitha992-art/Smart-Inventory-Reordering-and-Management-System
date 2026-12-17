@@ -229,5 +229,50 @@ class DashboardReportingWorkflowTests(unittest.TestCase):
         self.assertIn(b'0%', response.data)
 
 
+    def test_dashboard_displays_supplier_inventory_value_shares(self):
+        self.post('/suppliers', name='Accessories Co', email='', phone='')
+        self.post(
+            '/products', sku='B1', name='Monitor',
+            category='Accessories', supplier_id='2',
+            minimum='2', target='20', cost='700', stock='10'
+        )
+
+        response = self.client.get('/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'Supplier inventory summary', response.data)
+        self.assertIn(b'Supplier', response.data)
+        self.assertIn(b'Accessories Co', response.data)
+        self.assertIn(b'30%', response.data)
+        self.assertIn(b'70%', response.data)
+
+    def test_dashboard_supplier_summary_includes_unassigned_products(self):
+        self.post(
+            '/products', sku='U1', name='Unassigned item',
+            category='Misc', supplier_id='',
+            minimum='1', target='5', cost='200', stock='2'
+        )
+
+        response = self.client.get('/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'Unassigned', response.data)
+        self.assertIn(b'Unassigned item', response.data)
+
+    def test_dashboard_supplier_value_share_handles_zero_inventory_value(self):
+        import sqlite3
+
+        connection = sqlite3.connect(self.app.config['DATABASE'])
+        connection.execute('UPDATE products SET stock=0')
+        connection.commit()
+        connection.close()
+
+        response = self.client.get('/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'Supplier', response.data)
+        self.assertIn(b'0%', response.data)
+
+
 if __name__ == '__main__':
     unittest.main()

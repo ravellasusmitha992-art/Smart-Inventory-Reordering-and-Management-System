@@ -35,6 +35,11 @@ def csv_download(filename, headers, records):
     })
 
 
+def suppliers_csv(items):
+    return csv_download('suppliers', ['Name', 'Email', 'Phone', 'Product count'],
+                        ([p['name'],p['email'],p['phone'],p['product_count']] for p in items))
+
+
 def create_app(config=None):
     app = Flask(__name__, instance_relative_config=True)
     Path(app.instance_path).mkdir(exist_ok=True)

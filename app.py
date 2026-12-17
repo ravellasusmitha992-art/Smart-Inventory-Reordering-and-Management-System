@@ -142,7 +142,12 @@ def create_app(config=None):
     inventory_sql='''SELECT p.*,s.name supplier,COALESCE((SELECT SUM(quantity) FROM orders WHERE product_id=p.id AND status='Pending'),0) incoming FROM products p LEFT JOIN suppliers s ON s.id=p.supplier_id'''
     def inventory(): return rows(inventory_sql+' ORDER BY p.name')
     def recommendations():
-        return [dict(p, suggested=max(0,p['target']-p['stock']-p['incoming'])) for p in inventory() if p['stock']<=p['minimum']]
+        items = [
+            dict(p, suggested=max(0, p['target'] - p['stock'] - p['incoming']))
+            for p in inventory()
+            if p['stock'] <= p['minimum']
+        ]
+        return sorted(items, key=lambda p: (p['stock'], p['name'].casefold()))
 
     @app.get('/')
     def dashboard():

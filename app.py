@@ -290,7 +290,16 @@ def create_app(config=None):
             'net':sum(m['net'] for m in movement_summary),
             'count':sum(m['movement_count'] for m in movement_summary)
         }
-        return render_template('stock.html',products=inventory(),items=items,movement_summary=movement_summary,movement_totals=movement_totals,selected=selected,direction=direction,reason=reason,start=start,end=end,inbound=sum(m['quantity'] for m in items if m['quantity']>0),outbound=-sum(m['quantity'] for m in items if m['quantity']<0))
+        daily_movement_summary=rows(
+            'SELECT date(m.created) movement_date,'
+            'SUM(CASE WHEN m.quantity>0 THEN m.quantity ELSE 0 END) inbound,'
+            'SUM(CASE WHEN m.quantity<0 THEN -m.quantity ELSE 0 END) outbound,'
+            'SUM(m.quantity) net,COUNT(*) movement_count '
+            'FROM movements m JOIN products p ON p.id=m.product_id'
+            +where+' GROUP BY date(m.created) ORDER BY date(m.created) DESC',
+            args
+        )
+        return render_template('stock.html',products=inventory(),items=items,movement_summary=movement_summary,movement_totals=movement_totals,daily_movement_summary=daily_movement_summary,selected=selected,direction=direction,reason=reason,start=start,end=end,inbound=sum(m['quantity'] for m in items if m['quantity']>0),outbound=-sum(m['quantity'] for m in items if m['quantity']<0))
 
     @app.get('/reorder')
     def reorder():

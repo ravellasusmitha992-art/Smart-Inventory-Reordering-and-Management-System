@@ -1,0 +1,7 @@
+{% extends 'base.html' %}
+{% block body %}
+<h1>Inventory insights</h1>
+<section class="panel table"><h2>Ledger integrity</h2><table><tr><th>SKU</th><th>Product</th><th>Recorded</th><th>Ledger</th><th>Difference</th></tr>{% for p in ledger %}<tr><td>{{ p.sku }}</td><td>{{ p.name }}</td><td>{{ p.stock }}</td><td>{{ p.ledger }}</td><td>{{ p.difference }}</td></tr>{% else %}<tr><td colspan="5">No products</td></tr>{% endfor %}</table></section>
+<section class="panel table"><h2>Demand and coverage</h2><form method="get"><label>Period<select name="days">{% for d in [7,30,90] %}<option value="{{ d }}" {{ 'selected' if days==d else '' }}>{{ d }} days</option>{% endfor %}</select></label><button>Apply</button></form><p>Recent outbound activity, excluding physical count adjustments; coverage is an estimate.</p><table><tr><th>SKU</th><th>Product</th><th>Outbound</th><th>Daily average</th><th>Coverage days</th></tr>{% for p in demand %}<tr><td>{{ p.sku }}</td><td>{{ p.name }}</td><td>{{ p.used }}</td><td>{{ '%.2f'|format(p.daily) }}</td><td>{{ '%.1f'|format(p.coverage) if p.coverage is not none else 'No usage' }}</td></tr>{% endfor %}</table></section>
+<section class="panel table"><h2>Supplier purchases</h2><table><tr><th>Supplier</th><th>Orders</th><th>Pending units</th><th>Received value</th><th>Cancelled</th></tr>{% for s in suppliers %}<tr><td>{{ s.name }}</td><td>{{ s.orders }}</td><td>{{ s.incoming }}</td><td>{{ money(s.spend) }}</td><td>{{ s.cancelled }}</td></tr>{% endfor %}</table></section>
+{% endblock %}

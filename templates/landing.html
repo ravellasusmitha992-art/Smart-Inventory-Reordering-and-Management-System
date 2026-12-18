@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stockwise — Inventory management</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='landing.css') }}">
+</head>
+<body>
+<header><a class="brand" href="{{ url_for('landing') }}">Stockwise</a><a class="button" href="{{ url_for('login') }}">Sign in</a></header>
+<main>
+<section class="hero">
+<div><h1>Keep the right stock on hand.</h1><p>Track products, replenish supplies and understand inventory costs with one simple workspace.</p><a class="button" href="{{ url_for('login') }}">Open workspace</a></div>
+<div class="preview"><h2>Inventory overview</h2><p>Example inventory position</p><dl><dt>Available units</dt><dd>24</dd><dt>Pending receipts</dt><dd>16</dd><dt>Target units</dt><dd>60</dd><dt>Recommended purchase</dt><dd>20</dd></dl><small>Illustrative data only</small></div>
+</section>
+<section class="features"><article><h2>Track inventory</h2><p>Manage product catalogs and maintain stock movement records.</p></article><article><h2>Plan purchases</h2><p>Review shortages, incoming orders and budget-aware allocations.</p></article><article><h2>Review performance</h2><p>Compare balances, demand and supplier activity.</p></article></section>
+</main>
+<footer>Stockwise · Smart Inventory Management</footer>
+</body>
+</html>

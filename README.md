@@ -23,3 +23,12 @@ Record inbound and outbound movements, review low-stock recommendations, create 
 ```
 
 GitHub Actions runs the same suite. This is a local single-admin application. Before public hosting, provision the administrator privately, use a production WSGI server, HTTPS, secure cookies, rate limiting and database backups. No supplier emails are sent automatically.
+
+## Extended inventory operations
+
+- Open `/home` for the public homepage. The existing dashboard remains at `/` and `/dashboard`.
+- **Bulk Operations:** paste catalog CSV or physical count CSV. A whole import is rejected if any row fails validation. The catalog import uses existing supplier names; opening stock and count adjustments create ledger entries.
+- **Budget Planning:** enter a budget in paise and a pack size. Review the allocated quantities, then submit to create pending purchase orders. Allocation prioritizes lower on-hand stock and accounts for pending receipts.
+- **Inventory Insights:** review stock ledger discrepancies, outbound activity and estimated coverage, and supplier purchase totals.
+
+The regression scenario files under `tests/scenarios` contain generated, explicit test vectors for reorder quantities, budget constraints and physical counts. Regenerate deterministically from the project root with `python scripts/generate_regression_vectors.py`. Run the full test suite using the existing unittest command. These vectors are test fixtures, not production application logic.

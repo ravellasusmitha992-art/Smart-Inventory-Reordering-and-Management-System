@@ -112,7 +112,7 @@ def create_app(config=None):
     def guard():
         if 'csrf' not in session: session['csrf']=secrets.token_hex(32)
         if request.method=='POST' and not hmac.compare_digest(session['csrf'],request.form.get('csrf','')): abort(400)
-        if request.endpoint not in ('login','setup','static') and not session.get('user'): return redirect(url_for('login'))
+        if request.endpoint not in ('landing','login','setup','static') and not session.get('user'): return redirect(url_for('login'))
 
     @app.context_processor
     def globals_():
@@ -177,7 +177,12 @@ def create_app(config=None):
         ]
         return sorted(items, key=lambda p: (p['stock'], p['name'].casefold()))
 
+    @app.get('/home')
+    def landing():
+        return render_template('landing.html')
+
     @app.get('/')
+    @app.get('/dashboard')
     def dashboard():
         products=inventory()
         categories={}
@@ -414,6 +419,56 @@ def create_app(config=None):
             if status=='Received': change_stock(order['product_id'],order['quantity'],f'Purchase order #{oid}')
             db().execute('UPDATE orders SET status=? WHERE id=?',(status,oid))
         return submit(action,'orders')
+
+    @app.route('/operations', methods=['GET','POST'])
+    def operations():
+        from inventory_tools.bulk import import_catalog, apply_counts
+        if request.method=='POST':
+            def action():
+                content=request.form.get('csv','')
+                operation=request.form.get('operation')
+                if operation=='catalog': import_catalog(db(),content)
+                elif operation=='count': apply_counts(db(),content)
+                else: raise ValueError('Invalid operation')
+            return submit(action,'operations')
+        return render_template('operations.html')
+
+    @app.get('/planning')
+    def planning():
+        from inventory_tools.planning import allocate_budget
+        budget=request.args.get('budget',100000,type=int)
+        pack=request.args.get('pack',1,type=int)
+        if not 0<=budget<=100000000000 or not 1<=pack<=100000:
+            flash('Invalid budget or pack size','error')
+            budget,pack=100000,1
+        try:
+            items,remaining=allocate_budget(inventory(),budget,pack)
+        except ValueError as exc:
+            flash(str(exc),'error')
+            items,remaining=[],budget
+        return render_template('planning.html',items=items,budget=budget,pack=pack,remaining=remaining)
+
+    @app.post('/planning/create')
+    def create_planned_orders():
+        from inventory_tools.planning import create_budget_orders
+        def action():
+            try:
+                budget=int(request.form.get('budget',''))
+                pack=int(request.form.get('pack',''))
+            except ValueError as exc:
+                raise ValueError('Invalid budget or pack size') from exc
+            if not 0<=budget<=100000000000 or not 1<=pack<=100000:
+                raise ValueError('Invalid budget or pack size')
+            created,_=create_budget_orders(db(),inventory(),budget,pack)
+            if not created: raise ValueError('No eligible purchase orders')
+        return submit(action,'orders')
+
+    @app.get('/insights')
+    def insights():
+        from inventory_tools.insights import ledger,demand,procurement
+        days=request.args.get('days',30,type=int)
+        if days not in (7,30,90): days=30
+        return render_template('insights.html',ledger=ledger(db()),demand=demand(db(),days),suppliers=procurement(db()),days=days)
 
     @app.get('/export')
     def export():

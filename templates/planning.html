@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block body %}
+<h1>Budget-aware replenishment</h1>
+<section class="panel">
+<form method="get" class="fields"><label>Budget (paise)<input name="budget" type="number" min="0" max="100000000000" value="{{ budget }}"></label><label>Pack size<input name="pack" type="number" min="1" max="100000" value="{{ pack }}"></label><button>Calculate</button></form>
+<p>Available budget: {{ money(budget) }} · Planned spend: {{ money(budget-remaining) }} · Unused: {{ money(remaining) }}</p>
+<p>Lowest on-hand stock is allocated first. Review the plan before creating pending purchase orders. Quantities are recalculated against current stock and pending orders on submission.</p>
+{% if budget > remaining or items|selectattr("allocated")|list %}<form method="post" action="{{ url_for('create_planned_orders') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="budget" value="{{ budget }}"><input type="hidden" name="pack" value="{{ pack }}"><button>Create planned purchase orders</button></form>{% endif %}
+</section>
+<section class="panel table"><table><thead><tr><th>SKU</th><th>Product</th><th>Stock</th><th>Incoming</th><th>Suggested</th><th>Allocated</th><th>Cost</th><th>Gap</th><th>Reason</th></tr></thead><tbody>
+{% for p in items %}<tr><td>{{ p.sku }}</td><td>{{ p.name }}</td><td>{{ p.stock }}</td><td>{{ p.incoming }}</td><td>{{ p.suggested }}</td><td>{{ p.allocated }}</td><td>{{ money(p.spend) }}</td><td>{{ p.remaining_gap }}</td><td>{{ p.reason }}{% if not p.supplier_id %} (no supplier){% endif %}</td></tr>{% else %}<tr><td colspan="9">No products</td></tr>{% endfor %}
+</tbody></table></section>
+{% endblock %}
